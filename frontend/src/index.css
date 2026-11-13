@@ -1,0 +1,107 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Inter:Bold';
+  src: url('https://static.figma.com/font/Inter_1') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: 'Inter:Regular';
+  src: url('https://static.figma.com/font/Inter_1') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: 'Inter:Semi Bold';
+  src: url('https://static.figma.com/font/Inter_1') format('woff2');
+  font-style: normal;
+  font-weight: 600;
+}
+
+@theme {
+  --color-bg:       #f8f8f8;
+  --color-surface:  #ffffff;
+  --color-surface2: #f2f2f2;
+  --color-coral:    #ed633e;
+  --color-coral-dk: #d44e2a;
+  --color-coral-lt: #fdf0eb;
+  --color-text:     #1a1a1a;
+  --color-muted:    #999999;
+  --color-border:   #ebebeb;
+  --color-green:    #34c759;
+  --color-green-lt: #eafaf0;
+  --color-red:      #ff3b30;
+  --color-red-lt:   #fff0ef;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg:       #111315;
+  --color-surface:  #1c1f22;
+  --color-surface2: #25292d;
+  --color-coral:    #f07857;
+  --color-coral-dk: #ff8a68;
+  --color-coral-lt: #33211d;
+  --color-text:     #f5f5f5;
+  --color-muted:    #a9adb2;
+  --color-border:   #353a40;
+  --color-green:    #54d675;
+  --color-green-lt: #173020;
+  --color-red:      #ff6961;
+  --color-red-lt:   #361d1d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', 'Inter', sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+input, textarea, button { font-family: inherit; }
+
+::-webkit-scrollbar { width: 0; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes pulse-ring {
+  0%   { transform: scale(1);    opacity: 0.7; }
+  50%  { transform: scale(1.08); opacity: 0.3; }
+  100% { transform: scale(1);    opacity: 0.7; }
+}
+@keyframes wave-bar {
+  0%, 100% { transform: scaleY(0.4); }
+  50%       { transform: scaleY(1.0); }
+}
+
+.animate-fade-in   { animation: fade-in 0.35s ease-out both; }
+.animate-spin-slow { animation: spin-slow 2s linear infinite; }
+.animate-pulse-ring{ animation: pulse-ring 2s ease-in-out infinite; }
+
+/* Circular translate button: ring pulses on hover */
+@keyframes ring-pulse {
+  0%   { transform: scale(1);    opacity: 0.35; }
+  50%  { transform: scale(1.09); opacity: 0.7; }
+  100% { transform: scale(1);    opacity: 0.35; }
+}
+
+.translate-btn .pulse-ring {
+  animation: none;
+  transition: opacity 0.2s;
+}
+.translate-btn:hover .pulse-ring {
+  animation: ring-pulse 1s ease-in-out infinite;
+}
