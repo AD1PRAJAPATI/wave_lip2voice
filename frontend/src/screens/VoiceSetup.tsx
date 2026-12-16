@@ -64,7 +64,7 @@ export default function VoiceSetup({
   }
 
   const saveVoice = async () => {
-    if (!selected || !appState.token) return
+    if (!selected || !appState.isLoggedIn) return
     setError('')
     setSaving(true)
 
@@ -80,7 +80,7 @@ export default function VoiceSetup({
         const sample = selected === 'record' ? recordedBlob : uploadFile
         if (!sample) return
         const name = `${selected === 'record' ? 'Recorded voice' : 'Uploaded voice'} ${savedVoices.length + 1}`
-        const result = await createVoice(appState.token, sample, name, selected)
+        const result = await createVoice(sample, name, selected)
         nextVoice = { id: result.voice_id, name, method: selected }
       }
 

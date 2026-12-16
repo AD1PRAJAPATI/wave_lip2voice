@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { Screen, AppState } from '../App'
 import { ScreenShell } from '../components/ui'
-import { ApiError, submitFeedback } from '../lib/api'
+import { Accuracy as AccuracyCode, ApiError, submitFeedback } from '../lib/api'
 
 const ACCURACY_OPTIONS = ['Exactly right', 'Right after editing', 'Not quite right'] as const
 type Accuracy = typeof ACCURACY_OPTIONS[number]
+
+const ACCURACY_CODES: Record<Accuracy, AccuracyCode> = {
+  'Exactly right': 'exact',
+  'Right after editing': 'edited',
+  'Not quite right': 'wrong',
+}
 
 export default function Feedback({ navigate, appState }: { navigate: (s: Screen) => void; appState: AppState }) {
   const [accuracy, setAccuracy] = useState<Accuracy | null>(null)
@@ -16,13 +22,16 @@ export default function Feedback({ navigate, appState }: { navigate: (s: Screen)
   const [error, setError] = useState('')
 
   async function submit() {
-    if (!appState.token) return
+    if (!appState.isLoggedIn) return
+    if (!appState.translationId) {
+      navigate('user-home')
+      return
+    }
     setError('')
     setSubmitting(true)
     try {
-      await submitFeedback(appState.token, {
-        translationId: appState.translationId || null,
-        accuracy,
+      await submitFeedback(appState.translationId, {
+        accuracy: accuracy ? ACCURACY_CODES[accuracy] : null,
         rating: stars || null,
         comment,
       })

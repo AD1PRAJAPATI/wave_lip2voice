@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Screen, AppState } from '../App'
 import { ScreenShell, TopBar, Btn } from '../components/ui'
+import { ApiError, chooseTranslation } from '../lib/api'
 
 export default function ConfirmEdit({ navigate, appState, updateState }: {
   navigate: (s: Screen) => void
@@ -9,10 +10,27 @@ export default function ConfirmEdit({ navigate, appState, updateState }: {
 }) {
   const [phrase, setPhrase] = useState(appState.selectedPhrase)
   const [focused, setFocused] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   const updatePhrase = (value: string) => {
     setPhrase(value)
     updateState({ selectedPhrase: value })
+    setError('')
+  }
+
+  const speak = async () => {
+    if (!appState.translationId) return
+    setSaving(true)
+    setError('')
+    try {
+      await chooseTranslation(appState.translationId, appState.chosenPhrase || null, phrase.trim())
+      navigate('voice-playback')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not reach the server. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -45,8 +63,12 @@ export default function ConfirmEdit({ navigate, appState, updateState }: {
 
         <p className="text-xs text-right -mt-2" style={{ color: 'var(--color-muted)' }}>{phrase.length} characters</p>
 
+        {error && (
+          <p className="text-sm text-center" style={{ color: 'var(--color-red)' }}>{error}</p>
+        )}
+
         <div className="space-y-3 mt-auto">
-          <Btn onClick={() => navigate('voice-playback')} disabled={!phrase.trim()} size="xl">
+          <Btn onClick={speak} disabled={!phrase.trim() || saving} size="xl">
             <span className="flex items-center gap-2">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>

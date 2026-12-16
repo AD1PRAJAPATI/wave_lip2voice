@@ -20,22 +20,22 @@ export default function History({ navigate, appState }: { navigate: (s: Screen) 
   const cacheRef = useRef<Map<string, string>>(new Map())
 
   useEffect(() => {
-    if (!appState.token) return
-    listHistory(appState.token)
+    if (!appState.isLoggedIn) return
+    listHistory()
       .then(setEntries)
       .catch(err => setError(err instanceof ApiError ? err.message : 'Could not load your history.'))
-  }, [appState.token])
+  }, [appState.isLoggedIn])
 
   useEffect(() => () => cacheRef.current.forEach(url => URL.revokeObjectURL(url)), [])
 
   const play = async (id: string) => {
-    if (!appState.token || playing === id) return
+    if (!appState.isLoggedIn || playing === id) return
     setPlayError('')
     setPlaying(id)
     try {
       let url = cacheRef.current.get(id)
       if (!url) {
-        const blob = await getHistorySpeech(appState.token, id)
+        const blob = await getHistorySpeech(id)
         url = URL.createObjectURL(blob)
         cacheRef.current.set(id, url)
       }

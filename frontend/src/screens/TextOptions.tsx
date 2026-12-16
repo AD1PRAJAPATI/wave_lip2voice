@@ -31,7 +31,7 @@ export default function TextOptions({ navigate, appState, updateState }: {
           {phrases.map((phrase, i) => {
             const pct = Math.round(phrase.confidence * 100)
             return (
-              <button key={phrase.rank} onClick={() => { setSelected(i); updateState({ selectedPhrase: phrase.text }) }}
+              <button key={phrase.rank} onClick={() => { setSelected(i); updateState({ selectedPhrase: phrase.text, chosenPhrase: phrase.text }) }}
                 className="w-full rounded-3xl p-5 text-left transition-all active:scale-[0.98]"
                 style={{
                   background: 'var(--color-surface)',

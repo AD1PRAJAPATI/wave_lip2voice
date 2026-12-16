@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Screen } from '../App'
 import { ScreenShell, Btn, AppLogo } from '../components/ui'
-import { ApiError, login, signup } from '../lib/api'
+import { AuthError, logIn, register } from '../lib/auth'
 
 export default function Login({
   navigate,
   onAuthenticated,
 }: {
   navigate: (s: Screen) => void
-  onAuthenticated: (auth: { token: string; username: string }) => void
+  onAuthenticated: (auth: { username: string }) => void
 }) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [username, setUsername] = useState('')
@@ -23,12 +23,12 @@ export default function Login({
     setLoading(true)
     try {
       const auth = mode === 'login'
-        ? await login(username.trim(), password)
-        : await signup(username.trim(), password)
+        ? await logIn(username.trim(), password)
+        : await register(username.trim(), password)
       onAuthenticated(auth)
       navigate('user-home')
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reach the server. Please try again.')
+      setError(err instanceof AuthError ? err.message : 'Could not reach the server. Please try again.')
     } finally {
       setLoading(false)
     }

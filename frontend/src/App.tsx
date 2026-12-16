@@ -13,6 +13,7 @@ import Feedback from './screens/Feedback'
 import History from './screens/History'
 import PreCamera from './screens/PreCamera'
 import * as api from './lib/api'
+import { currentUsername, logOut } from './lib/auth'
 import type { Phrase } from './lib/api'
 
 export type Screen =
@@ -33,12 +34,13 @@ export type Screen =
 export interface AppState {
   isLoggedIn: boolean
   username: string
-  token: string | null
   hasVoice: boolean
   voices: VoiceProfile[]
   activeVoiceId: string
   hasSeenTutorial: boolean
   selectedPhrase: string
+  /** The suggestion the user picked, before any edits. */
+  chosenPhrase: string
   videoBlob: Blob | null
   translationId: string
   phrases: Phrase[]
@@ -50,17 +52,15 @@ export interface VoiceProfile {
   method: 'upload' | 'record' | 'demo'
 }
 
-const TOKEN_KEY = 'wave-token'
-
 const INITIAL_STATE: AppState = {
   isLoggedIn: false,
   username: '',
-  token: null,
   hasVoice: false,
   voices: [],
   activeVoiceId: '',
   hasSeenTutorial: false,
   selectedPhrase: '',
+  chosenPhrase: '',
   videoBlob: null,
   translationId: '',
   phrases: [],
@@ -82,16 +82,12 @@ export default function App() {
     window.localStorage.setItem('wave-theme', theme)
   }, [darkMode])
 
-  // Rehydrate a session from a token saved in a previous visit, if any.
+  // Pick up a Cognito session saved in a previous visit, if any.
   useEffect(() => {
-    const token = window.localStorage.getItem(TOKEN_KEY)
-    if (!token) {
-      setAuthChecked(true)
-      return
-    }
     ;(async () => {
       try {
-        const [identity, voiceRecords] = await Promise.all([api.me(token), api.listVoices(token)])
+        if (!(await currentUsername())) return
+        const [identity, voiceRecords] = await Promise.all([api.me(), api.listVoices()])
         const voices: VoiceProfile[] = voiceRecords.map(v => ({
           id: v.id,
           name: v.name || 'Saved voice',
@@ -99,7 +95,6 @@ export default function App() {
         }))
         updateState({
           isLoggedIn: true,
-          token,
           username: identity.username,
           voices,
           hasVoice: voices.length > 0,
@@ -107,27 +102,19 @@ export default function App() {
         })
         setScreen('user-home')
       } catch {
-        window.localStorage.removeItem(TOKEN_KEY)
+        await logOut()
       } finally {
         setAuthChecked(true)
       }
     })()
   }, [])
 
-  const onAuthenticated = (auth: { token: string; username: string }) => {
-    window.localStorage.setItem(TOKEN_KEY, auth.token)
-    updateState({ isLoggedIn: true, token: auth.token, username: auth.username })
+  const onAuthenticated = (auth: { username: string }) => {
+    updateState({ isLoggedIn: true, username: auth.username })
   }
 
   const logout = async () => {
-    if (appState.token) {
-      try {
-        await api.logout(appState.token)
-      } catch {
-        // best-effort — fall through and clear local state regardless
-      }
-    }
-    window.localStorage.removeItem(TOKEN_KEY)
+    await logOut()
     setAppState(INITIAL_STATE)
     navigate('public-home')
   }

@@ -19,7 +19,7 @@ export default function VoicePlayback({ navigate, appState }: {
     ?? (appState.voices ?? [])[0]
 
   const play = async (autoplay = false) => {
-    if (loading || playing || !appState.token || !appState.translationId) return
+    if (loading || playing || !appState.isLoggedIn || !appState.translationId) return
     setError('')
     if (blobUrlRef.current && audioRef.current) {
       try {
@@ -33,7 +33,7 @@ export default function VoicePlayback({ navigate, appState }: {
     }
     setLoading(true)
     try {
-      const blob = await speakTranslation(appState.token, appState.translationId, phrase, voiceId)
+      const blob = await speakTranslation(appState.translationId, phrase, voiceId)
       const url = URL.createObjectURL(blob)
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current)
       blobUrlRef.current = url

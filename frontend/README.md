@@ -1,6 +1,6 @@
 # Wave frontend
 
-The UI for Wave: sign up/log in, set up a voice, record silent speech, pick the phrase it matched, and hear it spoken back in your voice. Talks to the FastAPI backend in the repo root.
+The UI for Wave: sign up/log in (with Amazon Cognito), set up a voice, record silent speech, pick the phrase it matched, and hear it spoken back in your voice. Talks to the FastAPI backend in the repo root.
 
 ## Run it
 
@@ -12,13 +12,16 @@ cd frontend
 pnpm install
 ```
 
-**Step 2.** Point it at the backend. Copy `.env.example` to `.env` and adjust if the backend isn't at the default address:
+**Step 2.** Point it at the backend and at Cognito. Copy `.env.example` to `.env` and fill it in:
 ```
 cp .env.example .env
 ```
 ```
 VITE_API_BASE_URL=http://localhost:8080
+VITE_COGNITO_USER_POOL_ID=us-east-2_xxxxxxxxx
+VITE_COGNITO_APP_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
+The two Cognito values are on the user pool's page in the AWS console. They must match the backend's `COGNITO_USER_POOL_ID` and `COGNITO_APP_CLIENT_ID`. Sign up and sign in go straight to Cognito.
 
 **Step 3.** Start the backend (see the root `README.md`), then start the dev server:
 ```

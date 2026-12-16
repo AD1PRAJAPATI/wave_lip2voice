@@ -28,14 +28,14 @@ export default function Processing({
   }, [attempt])
 
   useEffect(() => {
-    if (!appState.videoBlob || !appState.token) {
+    if (!appState.videoBlob || !appState.isLoggedIn) {
       navigate('camera')
       return
     }
     setError('')
     const controller = new AbortController()
     controllerRef.current = controller
-    createTranslation(appState.token, appState.videoBlob, controller.signal)
+    createTranslation(appState.videoBlob, controller.signal)
       .then(result => {
         updateState({ translationId: result.translation_id, phrases: result.phrases })
         navigate('text-options')
