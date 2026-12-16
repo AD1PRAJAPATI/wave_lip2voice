@@ -1,90 +1,82 @@
-import hashlib
-import secrets
+"""Login with Amazon Cognito.
+
+The app signs people up and in with Cognito directly. Every request then carries the Cognito
+access token as `Authorization: Bearer <token>`, and this module checks it against the user pool's
+public keys. Passwords never reach this server.
+"""
+
 import time
-import uuid
 
+import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
-from . import db
+from . import config, db
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(tags=["auth"])
 
-PBKDF2_ITERATIONS = 200_000
-
-
-class Credentials(BaseModel):
-    username: str
-    password: str
+_jwks_client = None
 
 
-def _hash_password(password, salt):
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), PBKDF2_ITERATIONS).hex()
+def _issuer():
+    return f"https://cognito-idp.{config.COGNITO_REGION}.amazonaws.com/{config.COGNITO_USER_POOL_ID}"
 
 
-def _create_session(user_id):
-    token = secrets.token_hex(32)
-    db.get_connection().execute(
-        "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)", (token, user_id, time.time())
-    )
-    db.get_connection().commit()
-    return token
+def _signing_key(token):
+    global _jwks_client
+    if _jwks_client is None:
+        _jwks_client = jwt.PyJWKClient(f"{_issuer()}/.well-known/jwks.json", cache_keys=True)
+    return _jwks_client.get_signing_key_from_jwt(token).key
+
+
+def verify_token(token):
+    """Returns the token's claims if it is a valid, unexpired Cognito access token for this app."""
+    if not config.COGNITO_USER_POOL_ID or not config.COGNITO_APP_CLIENT_ID:
+        raise HTTPException(500, "Login is not configured on the server (COGNITO_USER_POOL_ID / COGNITO_APP_CLIENT_ID).")
+    try:
+        claims = jwt.decode(
+            token,
+            _signing_key(token),
+            algorithms=["RS256"],
+            issuer=_issuer(),
+            options={"require": ["exp", "iss", "sub"], "verify_aud": False},
+        )
+    except jwt.PyJWTError:
+        raise HTTPException(401, "Session expired or invalid. Please log in again.")
+    # Access tokens carry the app client in "client_id" rather than "aud".
+    if claims.get("token_use") != "access" or claims.get("client_id") != config.COGNITO_APP_CLIENT_ID:
+        raise HTTPException(401, "Session expired or invalid. Please log in again.")
+    return claims
+
+
+def _ensure_user(user_id, username):
+    """Adds the Cognito user to the users table the first time they call the API."""
+    with db.get_engine().begin() as conn:
+        exists = conn.execute(select(db.users.c.user_id).where(db.users.c.user_id == user_id)).first()
+        if exists:
+            return
+        try:
+            conn.execute(db.users.insert().values(user_id=user_id, username=username))
+        except IntegrityError:
+            pass  # another request added them at the same moment
+
+
+_known_users = {}
 
 
 def require_user(authorization: str = Header(None)):
     """Dependency other routes use to require a logged-in user. Returns {id, username}."""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "Missing or invalid Authorization header.")
-    token = authorization.split(" ", 1)[1].strip()
-    row = db.get_connection().execute(
-        "SELECT users.id, users.username FROM sessions JOIN users ON users.id = sessions.user_id "
-        "WHERE sessions.token = ?",
-        (token,),
-    ).fetchone()
-    if not row:
-        raise HTTPException(401, "Session expired or invalid. Please log in again.")
-    return {"id": row["id"], "username": row["username"]}
-
-
-@router.post("/signup", status_code=201)
-def signup(credentials: Credentials):
-    username = credentials.username.strip()
-    if not username or not credentials.password:
-        raise HTTPException(400, "Please enter a username and password.")
-    if len(credentials.password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters.")
-
-    conn = db.get_connection()
-    if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
-        raise HTTPException(409, "Username already taken.")
-
-    user_id = uuid.uuid4().hex
-    salt = secrets.token_hex(16)
-    conn.execute(
-        "INSERT INTO users (id, username, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)",
-        (user_id, username, _hash_password(credentials.password, salt), salt, time.time()),
-    )
-    conn.commit()
-    return {"token": _create_session(user_id), "user_id": user_id, "username": username}
-
-
-@router.post("/login")
-def login(credentials: Credentials):
-    conn = db.get_connection()
-    row = conn.execute(
-        "SELECT id, username, password_hash, salt FROM users WHERE username = ?", (credentials.username.strip(),)
-    ).fetchone()
-    if not row or _hash_password(credentials.password, row["salt"]) != row["password_hash"]:
-        raise HTTPException(401, "Invalid username or password.")
-    return {"token": _create_session(row["id"]), "user_id": row["id"], "username": row["username"]}
-
-
-@router.post("/logout", status_code=204)
-def logout(authorization: str = Header(None)):
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization.split(" ", 1)[1].strip()
-        db.get_connection().execute("DELETE FROM sessions WHERE token = ?", (token,))
-        db.get_connection().commit()
+    claims = verify_token(authorization.split(" ", 1)[1].strip())
+    user_id = claims["sub"]
+    username = claims.get("username", user_id)
+    # Skip the database check for users already seen in the last hour.
+    if _known_users.get(user_id, 0) < time.time() - 3600:
+        _ensure_user(user_id, username)
+        _known_users[user_id] = time.time()
+    return {"id": user_id, "username": username}
 
 
 @router.get("/me")

@@ -9,3 +9,7 @@ Pillow
 scikit-image
 sentencepiece
 av==12.3.0
+sqlalchemy>=2.0,<3
+psycopg[binary]>=3.1
+boto3
+PyJWT[crypto]>=2.8
