@@ -34,6 +34,21 @@ The first time takes a long time because it downloads the voice cloning models. 
 
 Note: the voice cloning part needs about a minute to load after starting. If speaking fails right away, wait a minute and try again.
 
+## Running it on AWS
+
+`deploy/` has everything for the AWS setup in `docs/Wave_Backend_Design.pdf`:
+
+- `deploy/aws/wave-base.yaml` creates the private S3 bucket and the Cognito user pool.
+- `deploy/aws/wave-server.yaml` creates the GPU server (g6.2xlarge, NVIDIA L4) and the RDS Postgres database. It needs the bucket name from the first one.
+- `deploy/setup-server.sh` runs on the GPU server. It installs what's missing, gets the code and the model, writes the settings, builds the frontend and starts everything behind HTTPS. Run it again to update the server to the latest `main`.
+
+Create the two stacks with `aws cloudformation deploy` (add `--capabilities CAPABILITY_IAM`), then open the server in the EC2 console, choose **Connect > Session Manager**, and run:
+```
+curl -fsSL https://raw.githubusercontent.com/AD1PRAJAPATI/wave_lip2voice/main/deploy/setup-server.sh -o setup-server.sh
+sudo S3_BUCKET=... COGNITO_USER_POOL_ID=... COGNITO_APP_CLIENT_ID=... DATABASE_HOST=... DATABASE_SECRET=... bash setup-server.sh
+```
+The values come from the outputs of the two stacks. The app is then at `https://<server-ip-with-dashes>.sslip.io` (set `SITE_ADDRESS` to use your own domain instead). The GPU server costs money while it runs, so stop it in the EC2 console when nobody is using it; everything starts again by itself when you start it.
+
 ## The frontend
 
 The UI lives in `frontend/` — see `frontend/README.md` to run it. It's a separate dev server (`pnpm dev`) that talks to this backend over HTTP; it isn't part of `docker compose`.
