@@ -83,14 +83,6 @@ export default function VoicePlayback({ navigate, appState }: {
             </span>
           </div>
 
-          {/* Heading */}
-          <h1
-            className="text-[32px] font-bold text-center leading-tight"
-            style={{ fontFamily: "'Inter:Bold', Inter, sans-serif", color: 'var(--color-text)' }}
-          >
-            Spoken in your voice
-          </h1>
-
           {/* Phrase */}
           <p
             className="text-[22px] font-semibold text-center leading-snug"
